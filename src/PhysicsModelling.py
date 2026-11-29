@@ -2,7 +2,7 @@
 # Generalised Imports (Define Imports within this Section)
 #####################################################################################
 
-import numpy
+import numpy 
 
 #####################################################################################
 
@@ -23,11 +23,56 @@ def ExampleGeneralFunction(): return None
 # Assigned to: Junayd. K
 #####################################################################################
 
-def ReasonableFunctionNameForTask1(): return None
+def strang_split_step(psi, V, K2, dt, hbar = 1.0, m = 1.0, kinetic_step = None): 
 
 #####################################################################################
 
+    """
 
+    Advance psi by one time step dt using Strang operator splitting.
+
+    The exact evolution is psi(t + dt) = exp(-i H dt / hbar) * psi(t), H = T + V
+    T and V do not commute, so we approximate:
+
+        exp(-i H dt / hbar) = exp(-i V / 2hbar) * exp(-i T dt / hbar) * exp(-i V dt / 2hbar)
+
+    This has errors O(dt^3) per step (O(dt^2) overall)
+
+    V is diagonal in position space -> multiply by phase
+    T is diagonal in momentum space -> multiply by phase in Fourier space
+    convert between position and momentum space using FFTs
+    every factor is unitary, so the norm of psi is preserved
+
+    Parameters
+    -----------
+
+    psi : 2D complex array - the wavefunction itself
+    V   : 2D real array - potential on the same (x, y) grid as psi
+    K2  : 2D real array, kx^2 + ky^2 on the FFT momentum grid
+    dt  : time step
+    kinetic_step : optional function f(psi, dt) -> psi
+    """
+    half_V = numpy.exp(-1j * V * dt / (2 * hbar))
+
+    # Apply the potential energy operator (the first V/2 step) for half a time step
+
+    psi = half_V * psi
+
+    # Apply the kinetic energy operator (the T step [momentum-space step]) for a full time step, either using the default FFT method or a function taken from Task 3
+    
+    if kinetic_step == None:
+        # for clarity on this step, note that T = p^2 / (2 m) = hbar^2 k^2 / (2 m), so the kinetic energy operator is exp(-i T dt / hbar) = exp(-i hbar k^2 dt / (2 m))
+        kin = numpy.exp(-1j * hbar * K2 * dt / (2 * m))
+        psi = numpy.fft.ifft2(kin * numpy.fft.fft2(psi))
+    else:
+        psi = kinetic_step(psi, dt)
+
+    # Apply the potential energy operator (the second V/2 step) for half a time step    
+
+    psi = half_V * psi
+    
+    return psi
+    
 
 
 
